@@ -6,16 +6,17 @@
 #include <gr-base/managers/eventManager.hpp>
 
 #include <gr-base/file/file.hpp>
+#include <iostream>
 
 extern "C"
 {
 #include <gr-ini/config.h>
 }
 
-#include "view/checkupdate.hpp"
-
-#include "imgui.h"
+#include "view/checkUpdateView.hpp"
 #include "view/projectMenu.hpp"
+
+// #include "imgui.h"
 
 MainWorkspace::MainWorkspace()
 {
@@ -30,39 +31,34 @@ void MainWorkspace::DrawWorkspace()
 // private
 void MainWorkspace::Initialize()
 {
-    viewManager.add<CheckUpdate>()->open = true;
+    viewManager.add<CheckUpdateView>()->open = true;
     viewManager.add<ProjectMenu>()->open = true;
 }
 
 void MainWorkspace::onPostCheckUpdate(MainWorkspace_onPostCheckUpdate& event)
 {
-    viewManager.hide<CheckUpdate>();
-
-    std::string projectFile;
+    viewManager.hide<CheckUpdateView>();
 
     auto config = config_create();
     if (config != NULL)
     {
-        std::string metadataFile = gfile::get_data_directory() + "/MainWorkspace.ini";
-        if (config_load(config, metadataFile.c_str()) == CONFIG_TRUE)
+        std::string configFile = gfile::get_config_directory() + "/config.ini";
+        if (config_load(config, configFile.c_str()) == CONFIG_TRUE)
         {
             gSection* section = config_find_section(config, "project");
             if (section != NULL)
             {
                 const char* path = config_get_string(section, "path");
                 if (path != NULL && gfile::exists(path))
-                    projectFile = path;
+                {
+                    EventManager::EmitAsync<EditorApplicationEvent_onOpenProject>({
+                            .absoluteDir = path
+                        });
+                }
             }
         }
     }
 
     config_release(config);
-
-    if (!projectFile.empty())
-    {
-        EventManager::Emit<EditorApplicationEvent_onOpenProject>({
-                .path = projectFile
-            });
-    }
 }
 

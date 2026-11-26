@@ -68,7 +68,7 @@
 
 #include <gr-base/core/gameObject.hpp>
 
-#include "core/project.hpp"
+#include "core/projectInfo.hpp"
 
 #include <gr-base/prefab/shaderprefab.hpp>
 
@@ -130,7 +130,8 @@ EditorWorkspace::EditorWorkspace()
 
     // EditorApplication* engine = static_cast<EditorApplication*>(IApplication::GetInstance());
 
-    m_project = ProjectManager::GetInstance().GetCurrent();
+    m_project =
+        ProjectManager::GetInstance().GetCurrent();
 
 #define INSERT_SCRIPT(object) \
     { \

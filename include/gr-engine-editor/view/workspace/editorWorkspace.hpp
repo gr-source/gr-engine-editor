@@ -121,7 +121,7 @@ private:
 
     EngineState m_state;
 
-    Project* m_project;
+    ProjectInfo* m_project;
 
     ImGuiViewport *m_viewport;
 

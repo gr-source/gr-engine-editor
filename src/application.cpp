@@ -290,7 +290,7 @@ void EditorApplication::saveConfig()
             config_find_section(config, "project");
         if (section == nullptr)
             section = config_create_section(config, "project");
-        config_set_string(section, "path", (project->path + "/metadata.ini").c_str());
+        config_set_string(section, "path", project->path.c_str());
     }
 
     config_save(config, (gfile::get_config_directory() + "/config.ini").c_str());
@@ -298,7 +298,22 @@ void EditorApplication::saveConfig()
 
 void EditorApplication::onOpenProject(EditorApplicationEvent_onOpenProject& event)
 {
-    if (!ProjectManager::GetInstance().Open(event.path))
+    if (!gfile::exists(event.absoluteDir))
+    {
+        std::cout << "[!] Project not found: " << event.absoluteDir << std::endl;
+        return;
+    }
+
+    std::string metadata =
+        event.absoluteDir + "/metadata.ini";
+
+    if (!gfile::exists(metadata))
+    {
+        std::cout << "[!] Metadata not found: " << metadata << std::endl;
+        return;
+    }
+
+    if (!ProjectManager::GetInstance().Open(metadata))
         return;
 
     if (config == NULL)
@@ -311,10 +326,10 @@ void EditorApplication::onOpenProject(EditorApplicationEvent_onOpenProject& even
             config_find_section(config, "project");
         if (section == nullptr)
             section = config_create_section(config, "project");
-        config_set_string(section, "path", (project->path + "/metadata.ini").c_str());
+        config_set_string(section, "path", project->path.c_str());
     }
 
-    config_save(config, (gfile::get_config_directory() + "/config.ini").c_str());
+    // config_save(config, (gfile::get_config_directory() + "/config.ini").c_str());
 
     MakeWorkspace<EditorWorkspace>();
 }

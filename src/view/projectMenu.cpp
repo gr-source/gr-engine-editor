@@ -1,5 +1,6 @@
 #include "view/projectMenu.hpp"
 
+#include "event/editorApplicationEvent.hpp"
 #include "imgui.h"
 
 #include <gr-base/managers/eventManager.hpp>
@@ -18,6 +19,8 @@ extern "C"
 #include <gr-ini/config.h>
 }
 
+#define GET_FLAG_NAME(n) #n
+
 static const std::array<const std::string, 8> m_assetsFile {
     "animation",
     "material",
@@ -30,13 +33,15 @@ static const std::array<const std::string, 8> m_assetsFile {
 };
 
 
-std::shared_ptr<Project> ProjectMenu::Load(const std::string& path)
+bool ProjectMenu::Load(ProjectInfo *info, const std::string& path)
 {
     auto config = config_create();
     if (config == nullptr)
-        return nullptr;
+        return false;
 
-    std::shared_ptr<Project> project = nullptr;
+    bool result =
+        false;
+
     if (config_load(config, path.c_str()) != 0)
     {
         auto section = config_find_section(config, "project");
@@ -46,15 +51,16 @@ std::shared_ptr<Project> ProjectMenu::Load(const std::string& path)
             auto path = config_get_string(section, "path");
             auto version = config_get_string(section, "version");
 
-            project = std::make_shared<Project>();
-            project->name = name;
-            project->path = path;
-            project->version = version;
+            info->name = name;
+            info->path = path;
+            info->version = version;
+
+            result = true;
         }
     }
     config_release(config);
 
-    return project;
+    return result;
 }
 
 ProjectMenu::ProjectMenu() : popup_flags(0), m_mainViewport(nullptr), m_style(nullptr), m_io(nullptr)
@@ -80,7 +86,7 @@ void ProjectMenu::Draw()
     switch (popup_flags)
     {
         case ProjectMenuPopup_CreateProject:
-            ImGui::OpenPopup("##popup_create_new_project");
+            ImGui::OpenPopup(GET_FLAG_NAME(ProjectMenuPopup_CreateProject));
             break;
         default:
             break;
@@ -112,10 +118,10 @@ void ProjectMenu::render_project_list()
     {
         if (ImGui::Selectable(project.name.c_str()))
         {
-            // EditorApplicationEvent_onOpenProject event;
-            // event.path = project.path;
-
-            // EventManager::NotifyAsync<EditorApplicationEvent_onOpenProject>(&event);
+            EventManager::EmitAsync<EditorApplicationEvent_onOpenProject>(
+            {
+                .absoluteDir = project.path
+            });
         }
             // MainThreadDispatcher::Add(Priority::LOW, &Engine::init_project, m_engine, project.path + "/metadata.ini");
     }
@@ -123,12 +129,22 @@ void ProjectMenu::render_project_list()
 
 void ProjectMenu::popup_create_new_project()
 {
-    ImVec2 window_size = {300.0f, 400.0f};
+    const ImVec2 window_popup_size =
+        { 300.0f, 400.0f };
 
-    ImGui::SetNextWindowSize(window_size, ImGuiCond_Always);
-    ImGui::SetNextWindowPos((m_mainViewport->Size / 2.0f) - (window_size / 2.0f));
+    const ImVec2 window_popup_pos =
+        (m_mainViewport->Size / 2.0f) - (window_popup_size / 2.0f);
 
-    auto isOpen = ImGui::BeginPopupModal("##popup_create_new_project", nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    ImGui::SetNextWindowSize(window_popup_size, ImGuiCond_Always);
+    ImGui::SetNextWindowPos(window_popup_pos, ImGuiCond_Always);
+
+    const ImGuiWindowFlags flags =
+        ImGuiWindowFlags_NoScrollbar |
+        ImGuiWindowFlags_NoScrollWithMouse |
+        ImGuiWindowFlags_AlwaysAutoResize;
+
+    const bool isOpen =
+        ImGui::BeginPopupModal(GET_FLAG_NAME(ProjectMenuPopup_CreateProject), nullptr, flags);
     if (!isOpen)
         return;
 
@@ -137,12 +153,13 @@ void ProjectMenu::popup_create_new_project()
     ImGui::NewLine();
 
     ImGui::Text("Name: ");
-    ImGui::SameLine();
+    // ImGui::N();
     
-    if (!ImGui::IsAnyItemActive() && !ImGui::IsMouseClicked(0))
+    if (!ImGui::IsAnyItemActive() && !ImGui::IsMouseClicked(ImGuiMouseButton_Left))
         ImGui::SetKeyboardFocusHere(0);
 
-    static char name[64] = {0};
+    static char name[64] = "MyFirstProject";
+
     ImGui::InputText("##create_project_input_name", name, 64);
 
     ImGui::NewLine();
@@ -151,7 +168,13 @@ void ProjectMenu::popup_create_new_project()
     
     if (ImGui::Button("Create", ImVec2{avail.x, 0.0f}))
     {
-        create_project(name);
+        ProjectDesc desc;
+        desc.name = name;
+        desc.version = "0.1.0";
+
+        ProjectInfo info;
+        if (create_project(desc, &info))
+            m_projects.push_back(info);
 
         ImGui::CloseCurrentPopup();
     }
@@ -159,12 +182,13 @@ void ProjectMenu::popup_create_new_project()
     ImGui::EndPopup();
 }
 
-bool ProjectMenu::create_project(const std::string& name)
+bool ProjectMenu::create_project(const ProjectDesc& desc, ProjectInfo* info) const
 {
-    std::string path = gfile::get_home_directory() + "/" + name;
+    const std::string path =
+        gfile::get_home_directory() + "/gr-engine/" + desc.name;
     if (gfile::exists(path))
     {
-        std::cout << "The project: " << name << " exists, in: " << path << std::endl;
+        std::cout << "The project: " << desc.name << " exists, in: " << path << std::endl;
         return false;
     }
     
@@ -174,44 +198,29 @@ bool ProjectMenu::create_project(const std::string& name)
         return false;
     }
 
-    auto& project = m_projects.emplace_back();
-    project.name = name;
-    project.path = path;
-    project.version = "0.1.0";
-
-    if (!create_project_metadata())
+    auto config = config_create();
+    if (config == nullptr)
     {
         gfile::remove(path);
-
-        m_projects.pop_back();
 
         std::cout << "[ Project ] Fail to create project metadada." << std::endl;
         return false;
     }
-    
-    CreateProjectAssets(path);
 
-    return true;
-}
+    auto section = config_create_section(config, "project");
+    config_set_string(section, "name", desc.name.c_str());
+    config_set_string(section, "path", path.c_str());
+    config_set_string(section, "version", desc.version.c_str());
 
-bool ProjectMenu::create_project_metadata()
-{
-    auto config = config_create();
-    if (config == nullptr)
-        return false;
-
-    auto& project = m_projects.back();
-
-    {
-        auto section = config_create_section(config, "project");
-        config_set_string(section, "name", project.name.c_str());
-        config_set_string(section, "path", project.path.c_str());
-        config_set_string(section, "version", project.version.c_str());
-    }
-
-    config_save(config, (project.path + "/metadata.ini").c_str());
+    config_save(config, (path + "/metadata.ini").c_str());
 
     config_release(config);
+
+    CreateProjectAssets(path);
+
+    info->name = desc.name;
+    info->path = path;
+    info->version = desc.version;
 
     return true;
 }

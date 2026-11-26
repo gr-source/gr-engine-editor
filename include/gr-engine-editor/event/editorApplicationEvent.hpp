@@ -5,7 +5,7 @@
 
 struct EditorApplicationEvent_onOpenProject : IEvent
 {
-    std::string path;
+    std::string absoluteDir;
 };
 
 struct EditorApplicationEvent_onCloseProject : IEvent

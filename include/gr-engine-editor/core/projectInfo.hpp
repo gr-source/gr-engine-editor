@@ -2,7 +2,7 @@
 
 #include <string>
 
-struct Project
+struct ProjectInfo
 {
     std::string name;
     std::string path;

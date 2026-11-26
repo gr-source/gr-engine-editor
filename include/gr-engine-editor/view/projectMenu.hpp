@@ -11,7 +11,7 @@
 
 #include <imgui.h>
 
-#include "core/project.hpp"
+#include "core/projectInfo.hpp"
 
 #include "iwindowView.hpp"
 
@@ -22,10 +22,16 @@ enum ProjectMenuPopup_
     ProjectMenuPopup_CreateProject = 1 << 1,
 };
 
+struct ProjectDesc
+{
+    std::string name;
+    std::string version;
+};
+
 class ProjectMenu : public IWindowView
 {
 public:
-    static std::shared_ptr<Project> Load(const std::string& path);
+    static bool Load(ProjectInfo *info, const std::string& path);
 
     ProjectMenu();
     ~ProjectMenu() override;
@@ -33,7 +39,7 @@ public:
     void Draw() override;
 
 private:
-    std::vector<Project> m_projects;
+    std::vector<ProjectInfo> m_projects;
 
     ImGuiViewport *m_mainViewport;
 
@@ -49,9 +55,7 @@ private:
 
     void popup_create_new_project();
 
-    bool create_project(const std::string& name);
-
-    bool create_project_metadata();
+    bool create_project(const ProjectDesc& desc, ProjectInfo* info) const;
 
     static void CreateProjectAssets(const std::string &path);
 

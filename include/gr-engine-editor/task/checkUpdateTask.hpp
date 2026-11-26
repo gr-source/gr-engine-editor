@@ -2,15 +2,15 @@
 
 #include "gr-base/core/thread/asynctask.hpp"
 
-#include "view/checkupdate.hpp"
+#include "view/checkUpdateView.hpp"
 
 class CheckUpdateTask : public IAsyncTask<int>
 {
 public:
-    CheckUpdateTask(CheckUpdate* view);
+    CheckUpdateTask(CheckUpdateView* view);
 
 private:
-    CheckUpdate* m_view;
+    CheckUpdateView* m_view;
 
     void onPreExecute() override;
 

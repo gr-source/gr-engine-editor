@@ -4,19 +4,15 @@
 
 #include <gr-base/file/file.hpp>
 
-#include <stdexcept>
-#include <fstream>
-
-CheckUpdateTask::CheckUpdateTask(CheckUpdate* view) : m_view(view)
+CheckUpdateTask::CheckUpdateTask(CheckUpdateView* view) : m_view(view)
 {}
 
 void CheckUpdateTask::onPreExecute()
 {
-    m_view->addFile(gfile::get_current_source_dir());
+    m_view->sendMessage(gfile::get_current_source_dir());
 }
 
 #include <filesystem>
-#include <iostream>
 
 int CheckUpdateTask::doInBackground()
 {

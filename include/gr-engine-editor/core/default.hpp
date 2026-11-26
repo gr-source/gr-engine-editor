@@ -2,7 +2,7 @@
 
 class Stream;
 
-struct Project;
+struct ProjectInfo;
 
 
 
