@@ -131,7 +131,7 @@ EditorWorkspace::EditorWorkspace()
     // EditorApplication* engine = static_cast<EditorApplication*>(IApplication::GetInstance());
 
     m_project =
-        ProjectManager::GetInstance().GetCurrent();
+        ProjectManager::GetInstance().getCurrent();
 
 #define INSERT_SCRIPT(object) \
     { \
@@ -183,10 +183,10 @@ EditorWorkspace::EditorWorkspace()
 
     } catch (const std::exception &e)
     {
-        Console::LogError("Fatal error in script: %s", e.what());
+        Console::LogError("[ Editor ] Module: %s", e.what());
     }
 
-    Window::SetWindowTitle(String::format("GR - %s", m_project->name.c_str()).c_str());
+    Window::SetWindowTitle(String::format("Akila - %s", m_project->name.c_str()).c_str());
 
     TaskManager::Add<ShaderBuildTask>(
         "/home/NoirVoid/.local/share/gr-engine/assets/shader/line.glsl",

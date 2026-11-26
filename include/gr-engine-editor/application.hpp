@@ -1,6 +1,6 @@
 #pragma once
 
-#include "event/editorApplicationEvent.hpp"
+#include "event/applicationEvent.hpp"
 
 #include "view/imguiRenderer.hpp"
 #include "view/workspace/iworkspace.hpp"
@@ -12,10 +12,10 @@
 
 #include <memory>
 
-extern "C"
-{
-#include <gr-ini/config.h>
-}
+// extern "C"
+// {
+// #include <gr-ini/config.h>
+// }
 
 #include <gr-render/uniformBuffer.hpp>
 #include <gr-render/color.hpp>
@@ -56,11 +56,11 @@ typedef struct LightBuffer
 
 class PostProcessPipeline;
 
-class EditorApplication : public IApplication
+class Application : public IApplication
 {
 public:
-    EditorApplication();
-    ~EditorApplication() override;
+    Application();
+    ~Application() override;
 
     std::shared_ptr<PostProcessPipeline> pipeline;
 
@@ -77,7 +77,7 @@ private:
 
     ImguiRenderer imgui;
 
-    gConfig* config;
+    // gConfig* m_config;
 
     Runtime runtime;
 
@@ -94,13 +94,15 @@ private:
 
     void drawScene(Scene* scene);
 
-    void loadConfig();
+    // void loadConfig();
 
-    void saveConfig();
+    // void saveConfig();
 
-    void onOpenProject(EditorApplicationEvent_onOpenProject& event);
+    // void onOpenProject(EditorApplicationEvent_onOpenProject& event);
 
-    void onCloseProject(EditorApplicationEvent_onCloseProject& event);
+    // void onCloseProject(EditorApplicationEvent_onCloseProject& event);
+    
+    void SetWorkspaceEvent(ApplicationEvent_SetWorkspace& event);
 
     template <typename T, typename... Args>
     void MakeWorkspace(Args&&... args);
@@ -110,7 +112,7 @@ private:
 
 
 template <typename T, typename... Args>
-void EditorApplication::MakeWorkspace(Args&&... args)
+void Application::MakeWorkspace(Args&&... args)
 {
     SetWorkspace(std::make_unique<T>(std::forward<Args>(args)...));
 }

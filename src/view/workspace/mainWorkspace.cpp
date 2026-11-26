@@ -1,12 +1,15 @@
 #include "view/workspace/mainWorkspace.hpp"
 
+#include "event/applicationEvent.hpp"
 #include "event/mainWorkspaceEvent.hpp"
-#include "event/editorApplicationEvent.hpp"
+#include "manager/projectManager.hpp"
+// #include "event/editorApplicationEvent.hpp"
 
 #include <gr-base/managers/eventManager.hpp>
 
 #include <gr-base/file/file.hpp>
 #include <iostream>
+// #include <iostream>
 
 extern "C"
 {
@@ -51,9 +54,16 @@ void MainWorkspace::onPostCheckUpdate(MainWorkspace_onPostCheckUpdate& event)
                 const char* path = config_get_string(section, "path");
                 if (path != NULL && gfile::exists(path))
                 {
-                    EventManager::EmitAsync<EditorApplicationEvent_onOpenProject>({
-                            .absoluteDir = path
-                        });
+                    if (!ProjectManager::GetInstance().open(path))
+                    {
+                        std::cout << "[!] Fail in to open project: " << path << std::endl;
+                        return;
+                    }
+
+                    EventManager::EmitAsync<ApplicationEvent_SetWorkspace>(
+                    {
+                        .id = WorkspaceID_Editor
+                    });
                 }
             }
         }

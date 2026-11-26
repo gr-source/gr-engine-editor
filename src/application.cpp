@@ -1,47 +1,58 @@
 #include "application.hpp"
 
-#include "event/editorApplicationEvent.hpp"
 #include "gr-base/core/logger.hpp"
 #include "gr-base/core/scene.hpp"
 #include "gr-base/managers/eventManager.hpp"
 
-#include "manager/projectManager.hpp"
+// #include "manager/projectManager.hpp"
 #include "view/workspace/editorWorkspace.hpp"
 #include "view/workspace/mainWorkspace.hpp"
 
 #include "view/imguiRenderer.hpp"
 
+#include "event/applicationEvent.hpp"
+
 #include <gr-base/file/file.hpp>
 
 #include <gr-render/gRender.h>
 
-EditorApplication::EditorApplication() :
-    config(nullptr)
+Application::Application()/* :
+    m_config(nullptr)
+    */
 {}
 
-EditorApplication::~EditorApplication()
+Application::~Application()
 {
-    if (config != nullptr)
-        config_release(config);
+    /*
+    if (m_config != nullptr)
+        config_release(m_config);
+    */
 }
 #include <gr-base/render/pipeline/forwardPipeline.hpp>
 
 #include <gr-base/managers/renderPipelineManager.hpp>
 
-void EditorApplication::initialize()
+void Application::initialize()
 {
     runtime.initialize();
 
     imgui.initialize();
 
+    /*
     loadConfig();
 
-    EventManager::Subscribe<EditorApplicationEvent_onOpenProject>(
-            &EditorApplication::onOpenProject,
+    EventManager::Subscribe<ApplicationEvent_onOpenProject>(
+            &Application::onOpenProject,
             this
         );
-    EventManager::Subscribe<EditorApplicationEvent_onCloseProject>(
-            &EditorApplication::onCloseProject,
+    EventManager::Subscribe<ApplicationEvent_onCloseProject>(
+            &Application::onCloseProject,
+            this
+        );
+    */
+
+    EventManager::Subscribe<ApplicationEvent_SetWorkspace>(
+            &Application::SetWorkspaceEvent,
             this
         );
 
@@ -54,7 +65,7 @@ void EditorApplication::initialize()
     MakeWorkspace<MainWorkspace>();
 }
 
-void EditorApplication::shutdown()
+void Application::shutdown()
 {
     if (gworkspace != nullptr)
         gworkspace->Shutdown();
@@ -65,7 +76,7 @@ void EditorApplication::shutdown()
 
     runtime.shutdown();
 
-    saveConfig();
+    // saveConfig();
 }
 
 #include <gr-base/managers/sceneManager.hpp>
@@ -90,7 +101,7 @@ struct PrintFrame
     }
 };
 
-void EditorApplication::run()
+void Application::run()
 {
     beginFrame();
 
@@ -107,7 +118,7 @@ void EditorApplication::run()
     endFrame();
 }
 
-void EditorApplication::dropPath(const std::vector<std::string>& entries)
+void Application::dropPath(const std::vector<std::string>& entries)
 {
     if (gworkspace != nullptr)
         gworkspace->dropPath(entries);
@@ -116,7 +127,7 @@ void EditorApplication::dropPath(const std::vector<std::string>& entries)
 #include <gr-base/profiler.hpp>
 
 // private
-void EditorApplication::beginFrame()
+void Application::beginFrame()
 {
     // std::cout << "[ ===== BeginFrame ===== ]\n";
 
@@ -127,7 +138,7 @@ void EditorApplication::beginFrame()
         scene->BeginFrame();
 }
 
-void EditorApplication::endFrame()
+void Application::endFrame()
 {
     // std::cout << "[ ===== EndFrame ===== ]\n";
 
@@ -138,7 +149,7 @@ void EditorApplication::endFrame()
     Profiler::EndFrame();
 }
 
-void EditorApplication::update()
+void Application::update()
 {
     runtime.update();
 
@@ -148,7 +159,7 @@ void EditorApplication::update()
 
 #include <gr-base/core/renderer.hpp>
 
-void EditorApplication::renderer()
+void Application::renderer()
 {
     cameraUBO->attach(0);
     lightUBO->attach(1);
@@ -179,7 +190,7 @@ void EditorApplication::renderer()
 #include <gr-base/script/camera.hpp>
 #include <gr-base/script/light.hpp>
 
-void EditorApplication::drawScene(Scene* scene)
+void Application::drawScene(Scene* scene)
 {
     const GameObject go(scene, scene->GetCurrentCamera());
     if (!go.IsAlive())
@@ -264,22 +275,23 @@ void EditorApplication::drawScene(Scene* scene)
     Renderer::EndCamera();
 }
 
-void EditorApplication::loadConfig()
+/*
+void Application::loadConfig()
 {
-    config = config_create();
-    if (config == NULL)
+    m_config = config_create();
+    if (m_config == NULL)
         return;
 
     std::string path = gfile::get_config_directory() + "/config.ini";
     if (!gfile::exists(path))
         return;
 
-    config_load(config, path.c_str());
+    config_load(m_config, path.c_str());
 }
 
-void EditorApplication::saveConfig()
+void Application::saveConfig()
 {
-    if (config == NULL)
+    if (m_config == NULL)
         return;
 
     if (ProjectManager::GetInstance().Has())
@@ -287,45 +299,33 @@ void EditorApplication::saveConfig()
         auto project = ProjectManager::GetInstance().GetCurrent();
 
         auto section =
-            config_find_section(config, "project");
+            config_find_section(m_config, "project");
         if (section == nullptr)
-            section = config_create_section(config, "project");
+            section = config_create_section(m_config, "project");
         config_set_string(section, "path", project->path.c_str());
     }
 
-    config_save(config, (gfile::get_config_directory() + "/config.ini").c_str());
+    config_save(m_config, (gfile::get_config_directory() + "/config.ini").c_str());
 }
 
-void EditorApplication::onOpenProject(EditorApplicationEvent_onOpenProject& event)
+void Application::onOpenProject(ApplicationEvent_onOpenProject& event)
 {
-    if (!gfile::exists(event.absoluteDir))
+    if (!ProjectManager::GetInstance().Open(event.absoluteDir))
     {
-        std::cout << "[!] Project not found: " << event.absoluteDir << std::endl;
+        std::cout << "[!] Fail in to open project: " << event.absoluteDir << std::endl;
         return;
     }
 
-    std::string metadata =
-        event.absoluteDir + "/metadata.ini";
-
-    if (!gfile::exists(metadata))
-    {
-        std::cout << "[!] Metadata not found: " << metadata << std::endl;
-        return;
-    }
-
-    if (!ProjectManager::GetInstance().Open(metadata))
-        return;
-
-    if (config == NULL)
+    if (m_config == NULL)
         return;
 
     auto project = ProjectManager::GetInstance().GetCurrent();
     if (project != nullptr)
     {
         auto section =
-            config_find_section(config, "project");
+            config_find_section(m_config, "project");
         if (section == nullptr)
-            section = config_create_section(config, "project");
+            section = config_create_section(m_config, "project");
         config_set_string(section, "path", project->path.c_str());
     }
 
@@ -334,21 +334,38 @@ void EditorApplication::onOpenProject(EditorApplicationEvent_onOpenProject& even
     MakeWorkspace<EditorWorkspace>();
 }
 
-void EditorApplication::onCloseProject(EditorApplicationEvent_onCloseProject& event)
+void Application::onCloseProject(ApplicationEvent_onCloseProject& event)
 {
     MakeWorkspace<MainWorkspace>();
 
     ProjectManager::GetInstance().Close();
 }
+*/
 
-void EditorApplication::SetWorkspace(std::unique_ptr<IWorkspace> workspace)
+
+void Application::SetWorkspaceEvent(ApplicationEvent_SetWorkspace& event)
+{
+    switch (event.id)
+    {
+        case WorkspaceID_Main:
+            MakeWorkspace<MainWorkspace>();
+            break;
+        case WorkspaceID_Editor:
+            MakeWorkspace<EditorWorkspace>();
+            break;
+        default:
+            break;
+    }
+}
+
+void Application::SetWorkspace(std::unique_ptr<IWorkspace> workspace)
 {
     try
     {
         workspace->Initialize();
     } catch (const std::exception& e)
     {
-        logger::critical("[ EditorApplication ] %s", e.what());
+        logger::critical("[ Application ] %s", e.what());
         return;
     }
 

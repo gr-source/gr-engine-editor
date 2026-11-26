@@ -3,19 +3,30 @@
 #include "core/projectInfo.hpp"
 
 #include <memory>
+#include <vector>
+
+struct ProjectDesc
+{
+    std::string name;
+    std::string version;
+};
 
 class ProjectManager
 {
 public:
     static ProjectManager& GetInstance();
 
-    bool Open(const std::string& file);
+    std::vector<ProjectInfo> list() const;
 
-    void Close();
+    bool open(const std::string& dir);
 
-    bool Has() const;
+    bool create(const ProjectDesc& desc, ProjectInfo* info);
 
-    ProjectInfo* GetCurrent() const;
+    void close();
+
+    bool isOpen() const;
+
+    ProjectInfo* getCurrent() const;
 
 private:
     std::unique_ptr<ProjectInfo> m_project;

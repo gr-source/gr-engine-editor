@@ -1,7 +1,9 @@
 #include "view/projectMenu.hpp"
 
-#include "event/editorApplicationEvent.hpp"
+#include "event/applicationEvent.hpp"
+
 #include "imgui.h"
+#include "manager/projectManager.hpp"
 
 #include <gr-base/managers/eventManager.hpp>
 
@@ -9,8 +11,6 @@
 #include <gr-base/core/scene.hpp>
 
 #include <gr-base/file/file.hpp>
-
-#include <filesystem>
 
 #include <iostream>
 
@@ -20,18 +20,6 @@ extern "C"
 }
 
 #define GET_FLAG_NAME(n) #n
-
-static const std::array<const std::string, 8> m_assetsFile {
-    "animation",
-    "material",
-    "texture",
-    "shader",
-    "script",
-    "mesh",
-    "scene",
-    "model",
-};
-
 
 bool ProjectMenu::Load(ProjectInfo *info, const std::string& path)
 {
@@ -71,7 +59,12 @@ ProjectMenu::ProjectMenu() : popup_flags(0), m_mainViewport(nullptr), m_style(nu
 
     m_io = &ImGui::GetIO();
 
-    read_project_directory();
+    try
+    {
+        m_projects =
+            ProjectManager::GetInstance().list();
+    } catch (const std::exception& e)
+    {}
 }
 
 ProjectMenu::~ProjectMenu()
@@ -110,20 +103,16 @@ void ProjectMenu::create_window_project_list()
 
 void ProjectMenu::render_project_list()
 {
-    auto avail = ImGui::GetContentRegionAvail();
+    const ImVec2 avail =
+        ImGui::GetContentRegionAvail();
+
     if (ImGui::Button("Create New Project", ImVec2{avail.x, 0.0f}))
         popup_flags |= ProjectMenuPopup_CreateProject;
 
     for (auto &project : m_projects)
     {
         if (ImGui::Selectable(project.name.c_str()))
-        {
-            EventManager::EmitAsync<EditorApplicationEvent_onOpenProject>(
-            {
-                .absoluteDir = project.path
-            });
-        }
-            // MainThreadDispatcher::Add(Priority::LOW, &Engine::init_project, m_engine, project.path + "/metadata.ini");
+            onProjectSelected(project);
     }
 }
 
@@ -173,7 +162,7 @@ void ProjectMenu::popup_create_new_project()
         desc.version = "0.1.0";
 
         ProjectInfo info;
-        if (create_project(desc, &info))
+        if (ProjectManager::GetInstance().create(desc, &info))
             m_projects.push_back(info);
 
         ImGui::CloseCurrentPopup();
@@ -182,123 +171,19 @@ void ProjectMenu::popup_create_new_project()
     ImGui::EndPopup();
 }
 
-bool ProjectMenu::create_project(const ProjectDesc& desc, ProjectInfo* info) const
+
+void ProjectMenu::onProjectSelected(const ProjectInfo& info)
 {
-    const std::string path =
-        gfile::get_home_directory() + "/gr-engine/" + desc.name;
-    if (gfile::exists(path))
+    if (!ProjectManager::GetInstance().open(info.path))
     {
-        std::cout << "The project: " << desc.name << " exists, in: " << path << std::endl;
-        return false;
-    }
-    
-    if (!gfile::create_directory(path))
-    {
-        std::cout << "Unable to create project in directory: " << path << std::endl;
-        return false;
-    }
-
-    auto config = config_create();
-    if (config == nullptr)
-    {
-        gfile::remove(path);
-
-        std::cout << "[ Project ] Fail to create project metadada." << std::endl;
-        return false;
-    }
-
-    auto section = config_create_section(config, "project");
-    config_set_string(section, "name", desc.name.c_str());
-    config_set_string(section, "path", path.c_str());
-    config_set_string(section, "version", desc.version.c_str());
-
-    config_save(config, (path + "/metadata.ini").c_str());
-
-    config_release(config);
-
-    CreateProjectAssets(path);
-
-    info->name = desc.name;
-    info->path = path;
-    info->version = desc.version;
-
-    return true;
-}
-
-void ProjectMenu::CreateProjectAssets(const std::string &path)
-{
-    if (!gfile::exists(path + "/assets"))
-        gfile::create_directory(path + "/assets");
-
-    for (auto &dir : m_assetsFile)
-    {
-        auto fullPath = path + "/assets/" + dir;
-
-        if (!gfile::exists(fullPath))
-            gfile::create_directory(fullPath);
-    }
-
-    // std::string internal_asset_path = gfile::get_data_directory() + "/assets";
-
-    // gfile::copy((internal_asset_path + "/shader").c_str(), (path + "/assets").c_str());
-}
-
-void ProjectMenu::read_project_directory()
-{
-    auto dir = gfile::get_home_directory() + "/gr-engine";
-    if (!gfile::exists(dir))
+        std::cout << "[!] Fail in to open project: " << info.path << std::endl;
         return;
-
-    for (auto &entry : std::filesystem::directory_iterator(dir))
-    {
-        if (!entry.is_directory() || !gfile::exists(entry.path() / "metadata.ini"))
-            continue;
-
-        auto config = config_create();
-        if (config == nullptr)
-            continue;
-
-        config_load(config, (entry.path() / "metadata.ini").c_str());
-        {
-            auto section = config_find_section(config, "project");
-            if (section != nullptr)
-            {
-                auto name = config_get_string(section, "name");
-                auto path = config_get_string(section, "path");
-                auto version = config_get_string(section, "version");
-
-                auto& project = m_projects.emplace_back();
-                project.name = name;
-                project.path = path;
-                project.version = version;
-            }
-        }
-        config_release(config);
     }
-}
 
-bool ProjectMenu::ReadLastProject()
-{
-    /*
-    auto path = File::GetFile("/config.ini", true);
-    if (!gfile::exists(path))
-        return false;
-
-    Config config(path);
-    if (!config.is_open())
-        return false;
-
-    config.load();
-
-    if (!config.hasKey("name") || !config.hasKey("path"))
-        return false;
-
-    path = config.getValue<std::string>("path");
-
-    if (!gfile::exists(path))
-        return false;
-    */
-    return false;
+    EventManager::EmitAsync<ApplicationEvent_SetWorkspace>(
+    {
+        .id = WorkspaceID_Editor
+    });
 }
 
 // uninstall engine

@@ -22,12 +22,6 @@ enum ProjectMenuPopup_
     ProjectMenuPopup_CreateProject = 1 << 1,
 };
 
-struct ProjectDesc
-{
-    std::string name;
-    std::string version;
-};
-
 class ProjectMenu : public IWindowView
 {
 public:
@@ -55,13 +49,7 @@ private:
 
     void popup_create_new_project();
 
-    bool create_project(const ProjectDesc& desc, ProjectInfo* info) const;
-
-    static void CreateProjectAssets(const std::string &path);
-
-    void read_project_directory();
-
-    static bool ReadLastProject();
+    void onProjectSelected(const ProjectInfo& info);
 };
 
 

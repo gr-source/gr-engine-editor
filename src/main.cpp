@@ -5,7 +5,7 @@ extern "C"
 __attribute__((visibility("default")))
 IApplication* CreateInstance()
 {
-    return new EditorApplication();
+    return new Application();
 }
 }
 
