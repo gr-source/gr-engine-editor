@@ -5,9 +5,9 @@
 IWorkspace::IWorkspace()
 {}
 
+/*
 void IWorkspace::Render()
 {
-    /*
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
 
     ImGui::SetNextWindowPos(viewport->WorkPos);
@@ -21,10 +21,10 @@ void IWorkspace::Render()
                 | ImGuiWindowFlags_NoBringToFrontOnFocus
                 | ImGuiWindowFlags_NoNavFocus
             ))
-        */
     DrawWorkspace();
 
     // ImGui::End();
 }
 
+*/
 

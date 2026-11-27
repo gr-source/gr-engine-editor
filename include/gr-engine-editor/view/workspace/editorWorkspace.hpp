@@ -33,6 +33,7 @@
 #include "view/editor/editorContext.hpp"
 
 #include <gr-base/ecs/default.hpp>
+#include <gr-render/uniformBuffer.hpp>
 
 #ifdef __cplusplus
 extern "C"
@@ -93,7 +94,7 @@ public:
 
     void Render3D() override;
 
-    void DrawWorkspace() override;
+    void RenderUI() override;
 
     // void onFocus() override;
 
@@ -117,6 +118,9 @@ public:
     }
 
 private:
+    std::unique_ptr<engine::renderer::UniformBuffer> m_cameraUBO;
+    std::unique_ptr<engine::renderer::UniformBuffer> m_lightUBO;
+
     std::unordered_map<std::string, std::function<void(GameObject *)>> m_guiscriptmap;
 
     EngineState m_state;
@@ -145,6 +149,8 @@ private:
 
     void initialize();
     void shutdown();
+
+    void drawScene(Scene* scene);
 
     void create_dock();
 

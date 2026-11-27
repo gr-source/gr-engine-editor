@@ -56,9 +56,6 @@ void Application::initialize()
             this
         );
 
-    cameraUBO = std::make_unique<engine::renderer::UniformBuffer>(sizeof(CameraBuffer)),
-    lightUBO = std::make_unique<engine::renderer::UniformBuffer>(sizeof(LightBuffer));
-
     // cameraUBO.Create(0, sizeof(CameraBuffer));
     // lightUBO.Create(1, sizeof(LightBuffer));
 
@@ -161,12 +158,16 @@ void Application::update()
 
 void Application::renderer()
 {
+    if (gworkspace != nullptr)
+        gworkspace->Render3D();
+    /*
     cameraUBO->attach(0);
     lightUBO->attach(1);
 
     auto scene = Scene::GetCurrent();
     if (scene != nullptr)
         drawScene(scene);
+    */
 
     gr::gRender::SetRenderState(gr::GR_CULL, gr::GR_BACK);
     gr::gRender::SetEnable(GR_DEPTH, false);
@@ -177,11 +178,12 @@ void Application::renderer()
     imgui.begin();
 
     if (gworkspace != nullptr)
-        gworkspace->Render();
+        gworkspace->RenderUI();
 
     imgui.end();
 }
 
+/*
 #include <gr-base/core/culling/frustum.hpp>
 
 #include <gr-base/ecs/world.hpp>
@@ -256,26 +258,21 @@ void Application::drawScene(Scene* scene)
     auto pipeline = RenderPipelineManager::Get<IPipeline>(camera->pipeline);
     if (pipeline != nullptr)
     {
-        /*
-        ScopeTimer scope;
+        // ScopeTimer scope;
 
-        scope.start();
-        */
+        // scope.start();
 
         pipeline->Render(cam);
 
-        /*
-        double ms =
-            scope.end();
-
-        Profiler::Add("[ Renderer ] Renderer", static_cast<float>(ms));
-        */
+        // double ms =
+        //     scope.end();
+        //
+        // Profiler::Add("[ Renderer ] Renderer", static_cast<float>(ms));
     }
 
     Renderer::EndCamera();
 }
 
-/*
 void Application::loadConfig()
 {
     m_config = config_create();

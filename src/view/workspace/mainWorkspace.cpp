@@ -26,16 +26,16 @@ MainWorkspace::MainWorkspace()
     EventManager::Subscribe<MainWorkspace_onPostCheckUpdate>(&MainWorkspace::onPostCheckUpdate, this);
 }
 
-void MainWorkspace::DrawWorkspace()
-{
-    viewManager.renderer();
-}
-
 // private
 void MainWorkspace::Initialize()
 {
     viewManager.add<CheckUpdateView>()->open = true;
     viewManager.add<ProjectMenu>()->open = true;
+}
+
+void MainWorkspace::RenderUI()
+{
+    viewManager.renderer();
 }
 
 void MainWorkspace::onPostCheckUpdate(MainWorkspace_onPostCheckUpdate& event)

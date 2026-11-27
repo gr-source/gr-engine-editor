@@ -11,12 +11,12 @@ class MainWorkspace : public IWorkspace
 public:
     MainWorkspace();
 
-    void DrawWorkspace() override;
-
 private:
     ViewManager viewManager;
 
     void Initialize() override;
+
+    void RenderUI() override;
 
     void onPostCheckUpdate(MainWorkspace_onPostCheckUpdate& event);
 };

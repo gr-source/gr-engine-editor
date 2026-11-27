@@ -17,6 +17,7 @@
 #include "core/sandbox.hpp"
 // #include "editorApplication.hpp"
 
+#include "gr-base/core/renderer.hpp"
 #include "gr-base/core/string.hpp"
 #include "gr-base/ecs/componentRegistry.hpp"
 #include "gr-base/ecs/default.hpp"
@@ -115,6 +116,38 @@ static std::unordered_map<DragDropFlags, const char *> m_extensionDragDrop =
     {DragDropFlags::MESH,       ".gmsh"},
 };
 
+struct __attribute__((aligned(16))) LightData
+{
+    Vector4 position;
+    Vector4 direction;
+
+    Color color;
+
+    Vector4 params;     // x = constant
+                           // y = linear
+                           // z = quadratic
+                           // w = tipo
+
+    Vector4 spot;       // x = cos(innerCone)
+                           // y = cos(outerCone)
+                           // z,w = reservados
+};
+
+typedef struct __attribute__((aligned(16))) CameraBuffer
+{
+    Matrix4x4 projection;
+    Matrix4x4 view;
+    Vector4 position;
+} CameraBuffer;
+
+#define MAX_NUM_LIGHT 10
+
+typedef struct LightBuffer
+{
+    int numLights;
+    LightData lights[MAX_NUM_LIGHT];
+} LightBuffer;
+
 #include <gr-base/task/shaderbuildtask.hpp>
 
 EditorWorkspace::EditorWorkspace()
@@ -189,17 +222,17 @@ EditorWorkspace::EditorWorkspace()
     Window::SetWindowTitle(String::format("Akila - %s", m_project->name.c_str()).c_str());
 
     TaskManager::Add<ShaderBuildTask>(
-        "/home/NoirVoid/.local/share/gr-engine/assets/shader/line.glsl",
+        "/home/ghost-br/.local/share/gr-engine/assets/shader/line.glsl",
         URI::parse("engine://shader/line")
     );
 
     TaskManager::Add<ShaderBuildTask>(
-            "/home/NoirVoid/.local/share/gr-engine/assets/shader/simple_model.glsl",
+            "/home/ghost-br/.local/share/gr-engine/assets/shader/simple_model.glsl",
             URI::parse("engine://shader/simple_model")
         );
 
     TaskManager::Add<ShaderBuildTask>(
-            "/home/NoirVoid/.local/share/gr-engine/assets/shader/screen.glsl",
+            "/home/ghost-br/.local/share/gr-engine/assets/shader/screen.glsl",
             URI::parse("engine://shader/screen")
         );
 
@@ -545,11 +578,113 @@ void EditorWorkspace::Update()
 
 void EditorWorkspace::Render3D()
 {
+    m_cameraUBO->attach(0);
+    m_lightUBO->attach(1);
+
+    auto scene = Scene::GetCurrent();
+    if (scene != nullptr)
+        drawScene(scene);
+    /*
     if (context.scene != nullptr)
         context.scene->Render();
+    */
 }
 
-void EditorWorkspace::DrawWorkspace()
+#include <gr-base/core/culling/frustum.hpp>
+
+#include <gr-base/ecs/world.hpp>
+
+#include <gr-base/script/transform.hpp>
+#include <gr-base/script/camera.hpp>
+#include <gr-base/script/light.hpp>
+
+void EditorWorkspace::drawScene(Scene* scene)
+{
+    const GameObject go(scene, scene->GetCurrentCamera());
+    if (!go.IsAlive())
+        return;
+
+    auto&& [transform, camera, cameraData] =
+        scene->world.GetComponents<TransformLocal, Camera, CameraData>(scene->GetCurrentCamera());
+
+    CameraBuffer cameraBuffer;
+    cameraBuffer.projection = cameraData->projection;
+    cameraBuffer.view = cameraData->view;
+    *(Vector3*)(&cameraBuffer.position[0]) = transform->position;
+
+    LightBuffer lightBuffer{0};
+
+    scene->world.Query<TransformLocal, Light>([&](
+                size_t count,
+                Entity*,
+                TransformLocal* transforms,
+                Light* lights)
+    {
+        for (size_t i=0;i<count;i++)
+        {
+            if (lightBuffer.numLights >= MAX_NUM_LIGHT)
+                break;
+
+            auto& transform = transforms[i];
+            auto& light = lights[i];
+
+            LightData& data = lightBuffer.lights[lightBuffer.numLights++];
+            *(Vector3*)(&data.position[0]) = transform.position;
+            *(Vector3*)(&data.direction[0]) = transform.rotation * type_traits<Vector3>::forward;
+            // data.direction = transform.rotation * type_traits<Vector3>::forward;
+
+            data.color = light.color;
+            data.params = {
+                light.attenuationConstant,
+                light.attenuationLinear,
+                light.attenuationQuadratic,
+                static_cast<float>(light.type)
+            };
+
+            data.spot = {
+                cosf(Math::rad(light.angleInnerCone)),
+                cosf(Math::rad(light.angleOuterCone))
+            };
+        }
+    });
+
+    m_cameraUBO->Update(cameraBuffer);
+    m_lightUBO->Update(lightBuffer);
+
+    Frustum::CalculateFrustum(cameraData->projection * cameraData->view);
+
+    Renderer::BeginCamera();
+
+    if (context.scene != nullptr)
+        context.scene->Render();
+
+    // if (gworkspace != nullptr)
+    //     gworkspace->Render3D();
+
+    // CameraRenderData cam;
+    // cam.viewport = camera->viewport;
+
+    auto pipeline = RenderPipelineManager::Get<IPipeline>(camera->pipeline);
+    if (pipeline != nullptr)
+    {
+        RenderContext ctx;
+        ctx.width = camera->viewport.w;
+        ctx.height = camera->viewport.h;
+
+        pipeline->Render(ctx);
+
+        /*
+        double ms =
+            scope.end();
+
+        Profiler::Add("[ Renderer ] Renderer", static_cast<float>(ms));
+        */
+    }
+
+    Renderer::EndCamera();
+}
+
+void EditorWorkspace::RenderUI()
 {
     ImGui::DockSpaceOverViewport(ImGui::GetMainViewport());
 
@@ -629,6 +764,9 @@ void EditorWorkspace::Initialize()
     AssetResolver::Registry<ProjectFileProvider>(Scheme_Project, m_project->path);
 
     RenderPipelineManager::Register<ForwardPipeline>(PipelineForward);
+
+    m_cameraUBO = std::make_unique<engine::renderer::UniformBuffer>(sizeof(CameraBuffer)),
+    m_lightUBO = std::make_unique<engine::renderer::UniformBuffer>(sizeof(LightBuffer));
 }
 
 void EditorWorkspace::Shutdown()
