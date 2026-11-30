@@ -30,7 +30,7 @@ Application::~Application()
 }
 #include <gr-base/render/pipeline/forwardPipeline.hpp>
 
-#include <gr-base/managers/renderPipelineManager.hpp>
+// #include <gr-base/managers/renderPipelineManager.hpp>
 
 void Application::initialize()
 {

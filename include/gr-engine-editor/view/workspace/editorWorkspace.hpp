@@ -120,6 +120,7 @@ public:
 private:
     std::unique_ptr<engine::renderer::UniformBuffer> m_cameraUBO;
     std::unique_ptr<engine::renderer::UniformBuffer> m_lightUBO;
+    std::unique_ptr<engine::renderer::UniformBuffer> m_timeUBO;
 
     std::unordered_map<std::string, std::function<void(GameObject *)>> m_guiscriptmap;
 

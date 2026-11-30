@@ -6,7 +6,7 @@
 
 #include "view/editor/editorContext.hpp"
 
-#include <gr-base/managers/renderPipelineManager.hpp>
+#include <gr-base/managers/pipelineManager.hpp>
 #include <gr-base/managers/sceneManager.hpp>
 
 #include <gr-base/core/gameObject.hpp>
@@ -172,7 +172,7 @@ void SceneViewport::render_scene(Scene *scene)
         // if (camera != nullptr)
         {
             auto pipeline =
-                RenderPipelineManager::Get<ForwardPipeline>(camera.pipeline);
+                PipelineManager::Get<ForwardPipeline>(camera.pipeline);
 
             auto texture = pipeline->GetTextureOutput();
             if (texture.get() != nullptr)
@@ -254,7 +254,7 @@ void SceneViewport::apply_viewport(GameObject* gameObject)
         )
     {
         auto pipeline =
-            RenderPipelineManager::Get<ForwardPipeline>(camera.pipeline);
+            PipelineManager::Get<ForwardPipeline>(camera.pipeline);
 
         if (pipeline == nullptr)
             return;

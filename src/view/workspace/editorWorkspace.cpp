@@ -17,6 +17,7 @@
 #include "core/sandbox.hpp"
 // #include "editorApplication.hpp"
 
+#include "gr-base/core/clock.hpp"
 #include "gr-base/core/renderer.hpp"
 #include "gr-base/core/string.hpp"
 #include "gr-base/ecs/componentRegistry.hpp"
@@ -28,7 +29,7 @@
 #include "gr-base/ecs/systemRegistry.hpp"
 #include "Global.h"
 
-#include "gr-base/managers/renderPipelineManager.hpp"
+#include "gr-base/managers/pipelineManager.hpp"
 #include "gr-base/render/pipeline/forwardPipeline.hpp"
 #include "imgui.h"
 #include "manager/projectManager.hpp"
@@ -147,6 +148,11 @@ typedef struct LightBuffer
     int numLights;
     LightData lights[MAX_NUM_LIGHT];
 } LightBuffer;
+
+typedef struct TimeBuffer
+{
+    float u_time;
+} TimeBuffer;
 
 #include <gr-base/task/shaderbuildtask.hpp>
 
@@ -580,6 +586,11 @@ void EditorWorkspace::Render3D()
 {
     m_cameraUBO->attach(0);
     m_lightUBO->attach(1);
+    m_timeUBO->attach(2);
+
+    const TimeBuffer tm{ float(Clock::time) };
+
+    m_timeUBO->Update(tm);
 
     auto scene = Scene::GetCurrent();
     if (scene != nullptr)
@@ -664,12 +675,11 @@ void EditorWorkspace::drawScene(Scene* scene)
     // CameraRenderData cam;
     // cam.viewport = camera->viewport;
 
-    auto pipeline = RenderPipelineManager::Get<IPipeline>(camera->pipeline);
+    auto pipeline = PipelineManager::Get<IPipeline>(camera->pipeline);
     if (pipeline != nullptr)
     {
         RenderContext ctx;
-        ctx.width = camera->viewport.w;
-        ctx.height = camera->viewport.h;
+        ctx.camera = camera;
 
         pipeline->Render(ctx);
 
@@ -763,10 +773,14 @@ void EditorWorkspace::Initialize()
 {
     AssetResolver::Registry<ProjectFileProvider>(Scheme_Project, m_project->path);
 
-    RenderPipelineManager::Register<ForwardPipeline>(PipelineForward);
+    PipelineManager::Register<ForwardPipeline>(PipelineForward);
 
-    m_cameraUBO = std::make_unique<engine::renderer::UniformBuffer>(sizeof(CameraBuffer)),
-    m_lightUBO = std::make_unique<engine::renderer::UniformBuffer>(sizeof(LightBuffer));
+    m_cameraUBO =
+        std::make_unique<engine::renderer::UniformBuffer>(sizeof(CameraBuffer)),
+    m_lightUBO =
+        std::make_unique<engine::renderer::UniformBuffer>(sizeof(LightBuffer));
+    m_timeUBO =
+        std::make_unique<engine::renderer::UniformBuffer>(sizeof(TimeBuffer));
 }
 
 void EditorWorkspace::Shutdown()
