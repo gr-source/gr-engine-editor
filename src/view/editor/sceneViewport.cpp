@@ -379,11 +379,11 @@ void SceneViewport::create_popup_create_scene()
     if (!ImGui::IsAnyItemActive() && !ImGui::IsMouseClicked(ImGuiMouseButton_Left))
         ImGui::SetKeyboardFocusHere();
 
-    std::vector<char> buffer(256, '\0');
-    if (ImGui::InputText("##popup_create_scene_inputtext", buffer.data(), buffer.size() - 1, ImGuiInputTextFlags_EnterReturnsTrue))
+    char buffer[256] = "Unknow";
+    if (ImGui::InputText("##popup_create_scene_inputtext", buffer, 255, ImGuiInputTextFlags_EnterReturnsTrue))
     {
         auto scene =
-            CreateScene(buffer.data());
+            CreateScene(buffer);
 
         SceneManager::SetActive(scene);
 

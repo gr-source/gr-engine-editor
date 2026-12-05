@@ -1483,7 +1483,7 @@ void EditorWorkspace::OnPropertyMeshRender(GameObject& go, MeshRender& meshRende
     {
         auto& material = meshRender.materials[i];
 
-        ImGui::Text("Material: %d", material);
+        ImGui::Text("Material: %d", static_cast<uint32_t>(static_cast<MaterialID>(material)));
     }
     ImGui::Unindent();
 }
